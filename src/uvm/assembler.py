@@ -5,6 +5,7 @@ import csv
 import re
 from pathlib import Path
 
+from .codec import encode_instruction
 from .isa import Field, Instruction, Opcode
 
 REGISTER = re.compile(r"r([0-9]+)")
@@ -64,19 +65,37 @@ def show_fields(instructions: list[Instruction]) -> None:
         print(f"({values})")
 
 
+def assemble(source: Path, output: Path, show_bytes: bool = False) -> int:
+    """Собрать CSV в бинарный файл и вернуть число команд."""
+    instructions = parse_source(source)
+    if source.resolve() == output.resolve():
+        raise ValueError("Для машинного кода укажи отдельный файл.")
+    encoded = [encode_instruction(command) for command in instructions]
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_bytes(b"".join(encoded))
+    if show_bytes:
+        for command in encoded:
+            print(", ".join(f"0x{byte:02X}" for byte in command))
+    return len(encoded)
+
+
 def main() -> None:
-    """Обработать аргументы первого этапа и показать промежуточный код."""
+    """Запустить ассемблер из командной строки."""
     parser = argparse.ArgumentParser(description="Ассемблер CSV, вариант 22.")
     parser.add_argument("source", type=Path, help="Исходный CSV")
-    parser.add_argument("output", type=Path, help="Путь выходного файла")
-    parser.add_argument("--test", action="store_true", help="Вывести поля")
+    parser.add_argument("output", type=Path, help="Двоичный выходной файл")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--test", action="store_true", help="Вывести байты")
+    modes.add_argument("--fields", action="store_true", help="Вывести поля")
     args = parser.parse_args()
     try:
-        instructions = parse_source(args.source)
+        if args.fields:
+            show_fields(parse_source(args.source))
+            return
+        count = assemble(args.source, args.output, args.test)
+        print(f"Ассемблировано команд: {count}")
     except (OSError, ValueError) as error:
         parser.exit(1, f"Ошибка: {error}\n")
-    if args.test:
-        show_fields(instructions)
 
 
 if __name__ == "__main__":
