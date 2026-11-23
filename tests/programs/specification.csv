@@ -1,0 +1,4 @@
+LOAD,r3,394
+READ,r6,r4,70
+STORE,r0,972
+SHR,r2,r4,50
