@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 from src.uvm.assembler import assemble, parse_source
-from src.uvm.codec import encode_instruction
+from src.uvm.codec import decode_program, encode_instruction
 
 PROGRAM = Path(__file__).with_name("programs") / "specification.csv"
 EXPECTED = [
@@ -33,3 +33,15 @@ class CodecTest(unittest.TestCase):
             target = Path(directory) / "build" / "out.bin"
             self.assertEqual(assemble(PROGRAM, target), len(EXPECTED))
             self.assertEqual(target.read_bytes(), b"".join(EXPECTED))
+
+    def test_decode_mixed_sizes(self):
+        """Проверить декодирование последовательности команд на 3 и 4 байта."""
+        expected = parse_source(PROGRAM)
+        self.assertEqual(list(decode_program(b"".join(EXPECTED))), expected)
+
+    def test_invalid_binary(self):
+        """Проверить ошибку неизвестного опкода и обрезанной команды."""
+        with self.assertRaisesRegex(ValueError, "Неизвестный код"):
+            list(decode_program(bytes.fromhex("00")))
+        with self.assertRaisesRegex(ValueError, "Неполная команда"):
+            list(decode_program(EXPECTED[0][:-1]))
