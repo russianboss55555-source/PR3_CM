@@ -30,6 +30,7 @@ class Machine:
             Opcode.LOAD: self.load_constant,
             Opcode.READ: self.read_memory,
             Opcode.STORE: self.store_memory,
+            Opcode.SHR: self.shift_right,
         }
 
     def load_constant(self, register: int, value: int) -> None:
@@ -49,13 +50,19 @@ class Machine:
         check_address(address)
         self.memory[address] = self.registers[source]
 
+    def shift_right(self, base: int, target: int, offset: int) -> None:
+        """Сдвинуть значение R[target] с сохранением его знака."""
+        address = self.registers[base] + offset
+        check_address(address)
+        amount = self.memory.get(address, 0)
+        if amount < 0:
+            raise ValueError("Число позиций должно быть неотрицательным.")
+        self.registers[target] >>= amount
+
     def execute(self, program: bytes) -> None:
         """Декодировать программу и выполнить команды по порядку."""
         for command in decode_program(program):
-            operation = self.operations.get(command.opcode)
-            if operation is None:
-                raise ValueError(f"Команда {command.opcode.name} недоступна.")
-            operation(*command.operands)
+            self.operations[command.opcode](*command.operands)
 
 
 def dump_memory(
